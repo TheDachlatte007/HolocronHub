@@ -26,7 +26,7 @@ from typing import Any, List, Optional
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -35,11 +35,13 @@ try:
     from .warframe_farm_api import create_farm_router
     from .warframe_drop_routes import flatten_mission_rewards
     from .jellyfin_dashboard import create_jellyfin_router
+    from .personal_briefing import read_briefing
 except ImportError:
     from build_info import APP_VERSION, get_build_info
     from warframe_farm_api import create_farm_router
     from warframe_drop_routes import flatten_mission_rewards
     from jellyfin_dashboard import create_jellyfin_router
+    from personal_briefing import read_briefing
 
 try:
     from .learning_api import create_learning_router
@@ -7083,6 +7085,19 @@ def delete_saved(item_id: str):
 
 
 # ── digest ────────────────────────────────────────────────────────────────────
+
+@app.get("/api/briefing/latest")
+def get_personal_briefing(request: Request):
+    status, body = read_briefing(
+        os.environ.get("HOLOCRON_BRIEFING_PATH", ""),
+        os.environ.get("HOLOCRON_BRIEFING_TOKEN", ""),
+        request.headers.get("Authorization", ""),
+    )
+    return JSONResponse(body, status_code=status, headers={
+        "Cache-Control": "private, no-store",
+        "Vary": "Authorization",
+    })
+
 
 @app.get("/api/digest/morning")
 def get_morning_digest(

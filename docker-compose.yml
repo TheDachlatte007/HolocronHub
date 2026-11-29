@@ -20,8 +20,11 @@ services:
       BESZEL_API_KEY: ${BESZEL_API_KEY:-}
       BESZEL_USERNAME: ${BESZEL_USERNAME:-}
       BESZEL_PASSWORD: ${BESZEL_PASSWORD:-}
+      HOLOCRON_BRIEFING_PATH: ${HOLOCRON_BRIEFING_PATH:-}
+      HOLOCRON_BRIEFING_TOKEN: ${HOLOCRON_BRIEFING_TOKEN:-}
     volumes:
       - holocron_data:/app/data
+      - ${BRIEFING_DATA_DIR:-./data/briefing}:/briefing:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=5).read()"]
       interval: 30s

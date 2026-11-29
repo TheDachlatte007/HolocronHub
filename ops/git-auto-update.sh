@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BRANCH="${GIT_BRANCH:-feat/morning-briefing}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8787/api/health}"
+LOCK_FILE="${REPO_DIR}/.git-auto-update.lock"
+
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+
+cd "$REPO_DIR"
+git fetch --prune origin "$BRANCH"
+
+LOCAL_SHA="$(git rev-parse HEAD)"
+REMOTE_SHA="$(git rev-parse "origin/$BRANCH")"
+
+if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+  exit 0
+fi
+
+echo "[$(date -Is)] Updating $REPO_DIR ($LOCAL_SHA -> $REMOTE_SHA)"
+git pull --ff-only origin "$BRANCH"
+docker compose up -d --build --remove-orphans
+curl -fsS --retry 15 --retry-delay 2 "$HEALTH_URL" >/dev/null
+echo "[$(date -Is)] Update healthy at $HEALTH_URL"

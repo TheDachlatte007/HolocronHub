@@ -19,8 +19,16 @@ if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
   exit 0
 fi
 
+if [ -n "${DOCKER_CMD:-}" ]; then
+  read -r -a DOCKER <<< "$DOCKER_CMD"
+elif docker info >/dev/null 2>&1; then
+  DOCKER=(docker)
+else
+  DOCKER=(sudo -n /usr/bin/docker)
+fi
+
 echo "[$(date -Is)] Updating $REPO_DIR ($LOCAL_SHA -> $REMOTE_SHA)"
 git pull --ff-only origin "$BRANCH"
-docker compose up -d --build --remove-orphans
+"${DOCKER[@]}" compose up -d --build --remove-orphans
 curl -fsS --retry 15 --retry-delay 2 "$HEALTH_URL" >/dev/null
 echo "[$(date -Is)] Update healthy at $HEALTH_URL"

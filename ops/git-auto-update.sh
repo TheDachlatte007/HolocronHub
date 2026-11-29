@@ -30,5 +30,14 @@ fi
 echo "[$(date -Is)] Updating $REPO_DIR ($LOCAL_SHA -> $REMOTE_SHA)"
 git pull --ff-only origin "$BRANCH"
 "${DOCKER[@]}" compose up -d --build --remove-orphans
-curl -fsS --retry 20 --retry-all-errors --retry-delay 2 "$HEALTH_URL" >/dev/null
-echo "[$(date -Is)] Update healthy at $HEALTH_URL"
+
+for _ in $(seq 1 30); do
+  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
+    echo "[$(date -Is)] Update healthy at $HEALTH_URL"
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "[$(date -Is)] Healthcheck failed at $HEALTH_URL" >&2
+exit 1

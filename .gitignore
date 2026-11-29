@@ -33,3 +33,4 @@ output/
 .claude/
 .gitnexus
 .planning/ui-reviews/
+docker-compose.override.yml

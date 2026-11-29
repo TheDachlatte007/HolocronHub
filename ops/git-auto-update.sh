@@ -30,5 +30,5 @@ fi
 echo "[$(date -Is)] Updating $REPO_DIR ($LOCAL_SHA -> $REMOTE_SHA)"
 git pull --ff-only origin "$BRANCH"
 "${DOCKER[@]}" compose up -d --build --remove-orphans
-curl -fsS --retry 15 --retry-delay 2 "$HEALTH_URL" >/dev/null
+curl -fsS --retry 20 --retry-all-errors --retry-delay 2 "$HEALTH_URL" >/dev/null
 echo "[$(date -Is)] Update healthy at $HEALTH_URL"

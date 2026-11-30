@@ -1918,11 +1918,19 @@
               <option value="twice">Twice daily</option>
             </select>
           </div>
+          <div class="settings-field">
+            <label for="set-feed-briefing-token">Personal Briefing Access Token</label>
+            <input id="set-feed-briefing-token" type="password" autocomplete="off" placeholder="optional access token" />
+          </div>
         </div>
         <div class="settings-actions">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="set-feed-show" onchange="toggleFeedKeyVisibility()" /> Show token
+          </label>
           <button class="primary" onclick="saveSettingsFeed()">Save Feed Settings</button>
           <span id="settings-status-feed" class="muted"></span>
         </div>
+        <div class="settings-hint">Stored in private local project settings so Personal Briefing stays unlocked across reloads and restarts.</div>
       </div>
 
       <div id="settings-panel-ingest" class="settings-panel">
@@ -8360,6 +8368,7 @@ const DEFAULT_SETTINGS = {
   feed: {
     refresh_interval_minutes: 15,
     digest_mode: 'daily',
+    briefing_access_token: '',
   },
   schedule: {
     enabled: true,
@@ -8441,6 +8450,7 @@ function normalizeSettings(raw) {
   cfg.ux.compact = cfg.ux.compact === true;
   cfg.feed.refresh_interval_minutes = Math.max(1, Math.min(240, parseInt(cfg.feed.refresh_interval_minutes || 15) || 15));
   cfg.feed.digest_mode = ['off','daily','twice'].includes(String(cfg.feed.digest_mode || 'daily')) ? cfg.feed.digest_mode : 'daily';
+  cfg.feed.briefing_access_token = String(cfg.feed.briefing_access_token || '').trim();
   cfg.schedule.interval_hours = Math.max(1, Math.min(24, parseInt(cfg.schedule.interval_hours || 2) || 2));
   cfg.schedule.enabled = !!cfg.schedule.enabled;
   cfg.schedule.run_at_startup = !!cfg.schedule.run_at_startup;
@@ -8526,6 +8536,12 @@ function showSettingsPanel(name, btn) {
   if (panel) panel.classList.add('active');
 }
 
+function toggleFeedKeyVisibility() {
+  const show = document.getElementById('set-feed-show')?.checked;
+  const el = document.getElementById('set-feed-briefing-token');
+  if (el) el.type = show ? 'text' : 'password';
+}
+
 function toggleApiKeyVisibility() {
   const show = document.getElementById('set-api-show')?.checked;
   ['set-api-marketaux','set-api-finnhub','set-api-alphavantage','set-api-twelvedata','set-api-aleca-userhash','set-api-aleca-secret','set-api-aleca-public'].forEach(id => {
@@ -8550,6 +8566,10 @@ function populateSettingsForm(cfg) {
 
   document.getElementById('set-feed-refresh-minutes').value = cfg.feed.refresh_interval_minutes || 15;
   document.getElementById('set-feed-digest-mode').value = cfg.feed.digest_mode || 'daily';
+  document.getElementById('set-feed-briefing-token').value = cfg.feed.briefing_access_token || '';
+  const feedShowToggle = document.getElementById('set-feed-show');
+  if (feedShowToggle) feedShowToggle.checked = false;
+  toggleFeedKeyVisibility();
 
   document.getElementById('set-model-openclaw').value = cfg.models.openclaw_model || 'unknown';
   document.getElementById('set-api-marketaux').value = cfg.api_keys.marketaux_api_key || '';
@@ -8593,6 +8613,7 @@ async function fetchSettings() {
   applyAppearance(_appSettings.ux);
   window.HolocronDashboardLayout?.apply();
   applyFeedAutoRefresh();
+  window.setPersonalBriefingToken?.(_appSettings?.feed?.briefing_access_token || '');
   return _appSettings;
 }
 
@@ -8608,9 +8629,15 @@ async function patchSettings(patch) {
   window.HolocronDashboardLayout?.apply();
   applyFeedAutoRefresh();
   applyScheduleUI(_appSettings.schedule || {});
+  window.setPersonalBriefingToken?.(_appSettings?.feed?.briefing_access_token || '');
   if (tabLoaded['sources']) renderSourcesFiltered();
   return _appSettings;
 }
+
+window.getSavedPersonalBriefingToken = () => _appSettings?.feed?.briefing_access_token || '';
+window.savePersonalBriefingToken = async (nextToken) => {
+  await patchSettings({ feed: { briefing_access_token: String(nextToken || '').trim() } });
+};
 
 async function loadSettingsPage() {
   window.HolocronBuildInfo.load();
@@ -8683,14 +8710,17 @@ async function saveSettingsFeed() {
       feed: {
         refresh_interval_minutes: parseInt(document.getElementById('set-feed-refresh-minutes').value) || 15,
         digest_mode: document.getElementById('set-feed-digest-mode').value,
+        briefing_access_token: document.getElementById('set-feed-briefing-token').value.trim(),
       },
     });
+    window.setPersonalBriefingToken?.(_appSettings?.feed?.briefing_access_token || '');
     setSettingsStatus('feed', 'Saved.');
     if (tabLoaded['digest']) {
       const digestMode = _appSettings?.feed?.digest_mode || 'daily';
       if (digestMode === 'off') {
         document.getElementById('digest-meta').textContent = 'Digest is disabled in settings.';
         document.getElementById('digest-content').innerHTML = '<div class="empty">Digest is disabled in Settings.</div>';
+        window.loadPersonalBriefing?.(API);
       } else {
         loadDigest();
       }

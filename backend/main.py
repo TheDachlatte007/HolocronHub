@@ -841,6 +841,7 @@ _DEFAULT_SETTINGS = {
     "feed": {
         "refresh_interval_minutes": 15,
         "digest_mode": "daily",
+        "briefing_access_token": "",
     },
     "models": {
         "openclaw_model": "unknown",
@@ -875,7 +876,7 @@ _DEFAULT_SETTINGS = {
 
 _ALLOWED_SETTINGS_PATCH = {
     "ux": {"language", "default_category", "show_disabled_sources", "theme", "glow", "compact", "dashboard_order", "dashboard_hidden"},
-    "feed": {"refresh_interval_minutes", "digest_mode"},
+    "feed": {"refresh_interval_minutes", "digest_mode", "briefing_access_token"},
     "models": {"openclaw_model"},
     "api_keys": {
         "marketaux_api_key",
@@ -6292,6 +6293,7 @@ def _normalize_settings(raw: dict[str, Any]) -> dict[str, Any]:
     if digest_mode not in {"off", "daily", "twice"}:
         digest_mode = "daily"
     cfg["feed"]["digest_mode"] = digest_mode
+    cfg["feed"]["briefing_access_token"] = str(cfg["feed"].get("briefing_access_token") or "").strip()
 
     model_name = str(cfg["models"].get("openclaw_model", "unknown")).strip()
     cfg["models"]["openclaw_model"] = model_name or "unknown"

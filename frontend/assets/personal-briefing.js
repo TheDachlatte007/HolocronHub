@@ -1,6 +1,8 @@
 (() => {
   let token = "";
   let generation = 0;
+  let settingsChecked = false;
+  let pendingSave = false;
   const zone = "Europe/Berlin";
   const dayFormat = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
@@ -151,11 +153,21 @@
     input.placeholder = "Briefing access token";
     input.setAttribute("aria-label", "Briefing access token");
     input.required = true;
+    const rememberLabel = element("label");
+    rememberLabel.style.display = "flex";
+    rememberLabel.style.alignItems = "center";
+    rememberLabel.style.gap = "6px";
+    rememberLabel.style.cursor = "pointer";
+    const remember = element("input");
+    remember.type = "checkbox";
+    remember.checked = true;
+    rememberLabel.append(remember, "Save in Settings");
     const button = element("button", "Unlock", "primary");
-    form.append(input, button);
+    form.append(input, rememberLabel, button);
     form.addEventListener("submit", event => {
       event.preventDefault();
       token = input.value.trim();
+      pendingSave = remember.checked;
       if (token) void load(api);
     });
     root.append(element("p", invalid ? "That access token was rejected." : "Unlock to see your personal edition.", "muted"), form);
@@ -167,6 +179,23 @@
     if (!section) return;
     const root = document.getElementById("personal-briefing-content");
     try {
+      if (!token) {
+        token = String(window.getSavedPersonalBriefingToken?.() || "").trim();
+        if (!token && !settingsChecked) {
+          settingsChecked = true;
+          try {
+            const settingsResp = await fetch(`${api}/settings`, { cache: "no-store" });
+            if (id !== generation) return;
+            if (settingsResp.ok) {
+              const settingsData = await settingsResp.json();
+              if (id !== generation) return;
+              token = String(settingsData?.feed?.briefing_access_token || "").trim();
+            }
+          } catch {
+            if (id !== generation) return;
+          }
+        }
+      }
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const response = await fetch(`${api}/briefing/latest`, { headers, cache: "no-store" });
       if (id !== generation) return;
@@ -175,13 +204,26 @@
       if (response.status === 404) return;
       if (response.status === 401) {
         const invalid = Boolean(token);
+        pendingSave = false;
         token = "";
         unlock(root, api, invalid);
         return;
       }
       if (!response.ok) throw new Error("Briefing unavailable");
       const edition = await response.json();
-      if (id === generation) render(root, edition);
+      if (id !== generation) return;
+      if (pendingSave && token) {
+        pendingSave = false;
+        const persist = window.savePersonalBriefingToken
+          ? window.savePersonalBriefingToken(token)
+          : fetch(`${api}/settings`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ feed: { briefing_access_token: token } }),
+            });
+        void Promise.resolve(persist).catch(() => {});
+      }
+      render(root, edition);
     } catch {
       if (id !== generation) return;
       section.hidden = false;
@@ -189,5 +231,9 @@
     }
   }
 
+  window.setPersonalBriefingToken = value => {
+    token = String(value || "").trim();
+    settingsChecked = true;
+  };
   window.loadPersonalBriefing = load;
 })();

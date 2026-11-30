@@ -29,7 +29,8 @@ fi
 
 echo "[$(date -Is)] Updating $REPO_DIR ($LOCAL_SHA -> $REMOTE_SHA)"
 git pull --ff-only origin "$BRANCH"
-"${DOCKER[@]}" compose up -d --build --remove-orphans
+"${DOCKER[@]}" compose build
+"${DOCKER[@]}" compose up -d --remove-orphans
 
 for _ in $(seq 1 30); do
   if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
